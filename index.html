@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LumineIA - Analisis de Lotes de Bienestar y Sueño</title>
+    <!-- Chart.js para Graficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #0f0f12;
+            color: #d1d1d6;
+            margin: 0;
+            padding: 20px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1, h2, h3 {
+            color: #ffffff;
+            border-bottom: 1px dashed #3a3a4c;
+            padding-bottom: 8px;
+            text-transform: uppercase;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        h2 {
+            font-size: 18px;
+            margin-top: 30px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        @media (min-width: 900px) {
+            .grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .full-width {
+                grid-column: span 2;
+            }
+        }
+        .card {
+            background-color: #16161a;
+            border: 1px solid #2a2a35;
+            padding: 20px;
+            border-radius: 4px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #a1a1aa;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            background-color: #0c0c0e;
+            color: #00ff66;
+            border: 1px solid #2a2a35;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            resize: vertical;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .btn-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        button, .file-label {
+            background-color: #2e2e3f;
+            color: #ffffff;
+            border: 1px solid #44445c;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 12px;
+            text-transform: uppercase;
+            border-radius: 4px;
+            display: inline-block;
+            text-align: center;
+        }
+        button:hover, .file-label:hover {
+            background-color: #3e3e56;
+            border-color: #555577;
+        }
+        button.primary {
+            background-color: #0088cc;
+            border-color: #00aaff;
+        }
+        button.primary:hover {
+            background-color: #0099e6;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        /* Results Table */
+        .table-container {
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            text-align: left;
+        }
+        th, td {
+            border: 1px solid #2a2a35;
+            padding: 8px 10px;
+        }
+        th {
+            background-color: #22222b;
+            color: #ffffff;
+            text-transform: uppercase;
+        }
+        tr:nth-child(even) {
+            background-color: #1a1a22;
+        }
+        tr:hover {
+            background-color: #262633;
+        }
+        .status-alert {
+            color: #ff3b30;
+            font-weight: bold;
+        }
+        .status-ok {
+            color: #34c759;
+        }
+        /* Graph containers */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+            background-color: #0c0c0e;
+            border: 1px solid #2a2a35;
+            border-radius: 4px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .summary-block {
+            background-color: #0c0c0e;
+            border-left: 3px solid #0088cc;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            color: #e4e4e7;
+        }
+        .summary-metric {
+            margin-bottom: 8px;
+        }
+        .summary-val {
+            color: #00ff66;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>LumineIA - Analizador de Lotes de Datos de Sueño</h1>
+        <p>Carga un historial de varias noches de sueno para realizar un analisis predictivo comparativo multimodelo.</p>
+
+        <div class="grid">
+            <!-- Input Panel -->
+            <div class="card">
+                <h2>Carga de Datos (JSON o CSV)</h2>
+                
+                <div class="form-group">
+                    <label for="dataInput">Pega los registros en formato JSON Array:</label>
+                    <textarea id="dataInput" placeholder='[
+  {"horas_sueno": 6.5, "calidad_sueno": 5, "actividad_fisica_min": 20, "nivel_estres_previo": 3, "horas_pantalla": 6.0, "interrupciones": 2, "horas_activas": 1.2},
+  {"horas_sueno": 8.0, "calidad_sueno": 8, "actividad_fisica_min": 60, "nivel_estres_previo": 1, "horas_pantalla": 3.0, "interrupciones": 0, "horas_activas": 2.5}
+]'></textarea>
+                </div>
+
+                <div class="btn-container">
+                    <button class="primary" onclick="analizarDatos()">Analizar Lote de Datos</button>
+                    <button onclick="cargarEjemplo()">Cargar Ejemplo</button>
+                    <label class="file-label" for="csvFileInput">
+                        Subir CSV
+                    </label>
+                    <input type="file" id="csvFileInput" accept=".csv" onchange="procesarCSV(event)">
+                </div>
+            </div>
+
+            <!-- Summary Panel -->
+            <div class="card">
+                <h2>Resumen del Analisis</h2>
+                <div id="noDataSummary">
+                    <p style="color: #a1a1aa;">No se han procesado datos aun. Carga registros a la izquierda.</p>
+                </div>
+                
+                <div id="resultsSummary" style="display: none;">
+                    <div class="summary-block">
+                        <div class="summary-metric">Noches Analizadas: <span class="summary-val" id="sumTotal">0</span></div>
+                        <div class="summary-metric">Promedio de Sueno: <span class="summary-val" id="sumSueno">0.0h</span></div>
+                        <div class="summary-metric">Promedio Horas Sugeridas: <span class="summary-val" id="sumIdeales">0.0h</span></div>
+                        <div class="summary-metric">Promedio de Interrupciones: <span class="summary-val" id="sumInterrupciones">0.0</span></div>
+                        <div class="summary-metric">Tasa de Fatiga (Red Neuronal): <span class="summary-val" id="sumFatiga">0%</span></div>
+                    </div>
+                    <div style="font-weight: bold; color: #ffffff; margin-bottom: 5px;">Recomendacion Colectiva:</div>
+                    <p id="sumRecomendacion" style="color: #d1d1d6; margin: 0; font-size: 13px;"></p>
+                </div>
+            </div>
+
+            <!-- Graph Panel -->
+            <div class="card full-width" id="chartCard" style="display: none;">
+                <h2>Tendencias de Sueño (Reales vs Ideales) y Fatiga</h2>
+                <div class="chart-container">
+                    <canvas id="sleepChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Detailed Table Panel -->
+            <div class="card full-width" id="tableCard" style="display: none;">
+                <h2>Desglose Detallado de Predicciones por Noche</h2>
+                <div class="table-container">
+                    <table id="resultsTable">
+                        <thead>
+                            <tr>
+                                <th>Noche</th>
+                                <th>Sueño</th>
+                                <th>Calidad</th>
+                                <th>Estrés</th>
+                                <th>Interrupciones</th>
+                                <th>Hrs Activas</th>
+                                <th>Sueño Ideal</th>
+                                <th>Fatiga DT</th>
+                                <th>Fatiga RF</th>
+                                <th>Fatiga NN</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let trendChart = null;
+
+        // Carga de datos de prueba de 10 noches
+        function cargarEjemplo() {
+            const ejemplo = [
+                {"horas_sueno": 5.5, "calidad_sueno": 4, "actividad_fisica_min": 15, "nivel_estres_previo": 4, "horas_pantalla": 9.0, "interrupciones": 3, "horas_activas": 0.5},
+                {"horas_sueno": 6.0, "calidad_sueno": 5, "actividad_fisica_min": 30, "nivel_estres_previo": 3, "horas_pantalla": 7.0, "interrupciones": 2, "horas_activas": 0.8},
+                {"horas_sueno": 7.5, "calidad_sueno": 8, "actividad_fisica_min": 45, "nivel_estres_previo": 2, "horas_pantalla": 4.0, "interrupciones": 1, "horas_activas": 1.5},
+                {"horas_sueno": 4.8, "calidad_sueno": 3, "actividad_fisica_min": 10, "nivel_estres_previo": 5, "horas_pantalla": 11.0, "interrupciones": 4, "horas_activas": 0.2},
+                {"horas_sueno": 8.0, "calidad_sueno": 9, "actividad_fisica_min": 60, "nivel_estres_previo": 1, "horas_pantalla": 3.0, "interrupciones": 0, "horas_activas": 2.0},
+                {"horas_sueno": 6.8, "calidad_sueno": 6, "actividad_fisica_min": 25, "nivel_estres_previo": 3, "horas_pantalla": 6.5, "interrupciones": 1, "horas_activas": 1.0},
+                {"horas_sueno": 5.0, "calidad_sueno": 4, "actividad_fisica_min": 20, "nivel_estres_previo": 4, "horas_pantalla": 8.0, "interrupciones": 3, "horas_activas": 0.6},
+                {"horas_sueno": 8.2, "calidad_sueno": 8, "actividad_fisica_min": 90, "nivel_estres_previo": 2, "horas_pantalla": 2.5, "interrupciones": 0, "horas_activas": 3.0},
+                {"horas_sueno": 7.0, "calidad_sueno": 7, "actividad_fisica_min": 50, "nivel_estres_previo": 2, "horas_pantalla": 5.0, "interrupciones": 1, "horas_activas": 1.8},
+                {"horas_sueno": 6.2, "calidad_sueno": 6, "actividad_fisica_min": 35, "nivel_estres_previo": 3, "horas_pantalla": 6.0, "interrupciones": 2, "horas_activas": 1.1}
+            ];
+            document.getElementById('dataInput').value = JSON.stringify(ejemplo, null, 2);
+        }
+
+        // Procesa carga de archivos CSV locales
+        function procesarCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split('\n');
+                if (lines.length < 2) return;
+                
+                // Parse headers
+                const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+                const records = [];
+                
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    const cols = line.split(',');
+                    const rowObj = {};
+                    
+                    headers.forEach((header, index) => {
+                        rowObj[header] = parseFloat(cols[index]) || 0;
+                    });
+                    records.push(rowObj);
+                }
+                
+                document.getElementById('dataInput').value = JSON.stringify(records, null, 2);
+            };
+            reader.readAsText(file);
+        }
+
+        async function analizarDatos() {
+            const rawData = document.getElementById('dataInput').value.trim();
+            if (!rawData) {
+                alert('Ingresa datos en el cuadro de texto.');
+                return;
+            }
+            
+            let dataset = null;
+            try {
+                dataset = JSON.parse(rawData);
+                if (!Array.isArray(dataset)) {
+                    throw new Error('Los datos deben ser un arreglo de registros (JSON Array).');
+                }
+            } catch (e) {
+                alert('Error al parsear JSON: ' + e.message);
+                return;
+            }
+
+            try {
+                const response = await fetch('/bienestar/analisis-sueno', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(dataset)
+                });
+
+                if (!response.ok) {
+                    const errRes = await response.json();
+                    throw new Error(errRes.message || 'Error de conexion con el servidor.');
+                }
+
+                const data = await response.json();
+                renderResults(data);
+
+            } catch (err) {
+                alert('Error al ejecutar el analisis por lote: ' + err.message);
+            }
+        }
+
+        function renderResults(data) {
+            const listado = data.detalles;
+            const resumen = data.resumen;
+
+            // Mostrar paneles
+            document.getElementById('noDataSummary').style.display = 'none';
+            document.getElementById('resultsSummary').style.display = 'block';
+            document.getElementById('chartCard').style.display = 'block';
+            document.getElementById('tableCard').style.display = 'block';
+
+            // Rellenar resumen
+            document.getElementById('sumTotal').textContent = resumen.total_noches;
+            document.getElementById('sumSueno').textContent = `${resumen.promedio_sueno.toFixed(2)}h`;
+            document.getElementById('sumIdeales').textContent = `${resumen.promedio_ideales.toFixed(2)}h`;
+            document.getElementById('sumInterrupciones').textContent = resumen.promedio_interrupciones.toFixed(1);
+            document.getElementById('sumFatiga').textContent = `${Math.round(resumen.tasa_fatiga_nn * 100)}%`;
+            document.getElementById('sumRecomendacion').textContent = data.recomendacion;
+
+            // Rellenar tabla
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '';
+            
+            listado.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${item.horas_sueno_actuales.toFixed(1)}h</td>
+                    <td>${item.calidad_sueno}</td>
+                    <td>${item.nivel_estres_previo}</td>
+                    <td>${item.interrupciones}</td>
+                    <td>${item.horas_activas.toFixed(1)}h</td>
+                    <td>${item.horas_sueno_ideales.toFixed(2)}h</td>
+                    <td class="${item.fatiga_detectada_dt === 1 ? 'status-alert' : 'status-ok'}">${item.fatiga_detectada_dt === 1 ? 'FATIGA' : 'OK'}</td>
+                    <td class="${item.fatiga_detectada_rf === 1 ? 'status-alert' : 'status-ok'}">${item.fatiga_detectada_rf === 1 ? 'FATIGA' : 'OK'}</td>
+                    <td class="${item.fatiga_detectada_nn === 1 ? 'status-alert' : 'status-ok'}">${item.fatiga_detectada_nn === 1 ? 'FATIGA' : 'OK'}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            // Generar Grafico
+            renderChart(listado);
+        }
+
+        function renderChart(listado) {
+            const ctx = document.getElementById('sleepChart').getContext('2d');
+            
+            const labels = listado.map((_, index) => `Noche ${index + 1}`);
+            const horasReales = listado.map(item => item.horas_sueno_actuales);
+            const horasIdeales = listado.map(item => item.horas_sueno_ideales);
+            const probFatiga = listado.map(item => item.probabilidad_fatiga_nn * 100);
+
+            if (trendChart) {
+                trendChart.destroy();
+            }
+
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Horas Reales',
+                            data: horasReales,
+                            borderColor: '#8b5cf6',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            yAxisID: 'y_hours'
+                        },
+                        {
+                            label: 'Horas Ideales (Regresion)',
+                            data: horasIdeales,
+                            borderColor: '#06b6d4',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.1,
+                            yAxisID: 'y_hours'
+                        },
+                        {
+                            label: 'Prob. Fatiga % (Red Neuronal)',
+                            data: probFatiga,
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.05)',
+                            borderWidth: 1.5,
+                            fill: true,
+                            tension: 0.1,
+                            yAxisID: 'y_percent'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: {
+                                color: '#1a1a24'
+                            },
+                            ticks: {
+                                color: '#a1a1aa',
+                                font: {
+                                    family: 'Courier New'
+                                }
+                            }
+                        },
+                        y_hours: {
+                            type: 'linear',
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Horas de Sueno',
+                                color: '#a1a1aa'
+                            },
+                            grid: {
+                                color: '#1a1a24'
+                            },
+                            ticks: {
+                                color: '#a1a1aa',
+                                font: {
+                                    family: 'Courier New'
+                                }
+                            }
+                        },
+                        y_percent: {
+                            type: 'linear',
+                            position: 'right',
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Probabilidad de Fatiga (%)',
+                                color: '#a1a1aa'
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            },
+                            ticks: {
+                                color: '#a1a1aa',
+                                font: {
+                                    family: 'Courier New'
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#ffffff',
+                                font: {
+                                    family: 'Courier New'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
